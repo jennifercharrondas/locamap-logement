@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#5b4cf0" />
+  <title>LocaMap</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">LOGEMENTS AUTOUR DE VOUS</div>
+        <h1>LocaMap</h1>
+      </div>
+      <button id="locateBtn" class="icon-btn" aria-label="Me localiser">◎</button>
+    </header>
+
+    <section class="search-card">
+      <div class="search-row" style="display:flex;gap:8px;align-items:center;">
+        <input id="searchInput" placeholder="Ville, quartier, adresse…" autocomplete="off" style="flex:1;min-width:0;">
+        <button id="searchBtn" type="button" style="border:0;border-radius:12px;padding:12px 14px;font-weight:700;background:#5b4cf0;color:white;">Rechercher</button>
+      </div>
+      <div class="chips">
+        <button class="chip active" data-filter="all">Tous</button>
+        <button class="chip" data-filter="Maison">Maison</button>
+        <button class="chip" data-filter="Appartement">Appartement</button>
+        <button class="chip" data-filter="Studio">Studio</button>
+      </div>
+    </section>
+
+    <section class="map-wrap">
+      <div id="map"></div>
+      <div id="status" class="map-status">Recherchez une ville, un quartier ou une adresse</div>
+    </section>
+
+    <section class="section-head">
+      <div>
+        <h2>À proximité</h2>
+        <p id="countText">0 logement</p>
+      </div>
+      <select id="sortSelect" aria-label="Trier">
+        <option value="distance">Plus proches</option>
+        <option value="priceAsc">Prix croissant</option>
+        <option value="priceDesc">Prix décroissant</option>
+      </select>
+    </section>
+
+    <section id="listings" class="listings"></section>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active">⌂<span>Accueil</span></button>
+      <button class="nav-item" id="mapNav">⌖<span>Carte</span></button>
+      <button class="nav-item" id="favNav">♡<span>Favoris</span></button>
+    </nav>
+  </main>
+
+  <dialog id="detailDialog">
+    <article id="detailContent"></article>
+    <button id="closeDialog" class="close-dialog">Fermer</button>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Recherche d'une ville/adresse avec OpenStreetMap (Nominatim).
+    // Ce script fonctionne même si le reste de l'application garde sa logique actuelle.
+    (function () {
+      const input = document.getElementById('searchInput');
+      const button = document.getElementById('searchBtn');
+      const status = document.getElementById('status');
+      let searchMarker = null;
+
+      async function searchLocation() {
+        const query = input.value.trim();
+        if (!query) {
+          status.textContent = 'Écrivez une ville, un quartier ou une adresse.';
+          input.focus();
+          return;
+        }
+
+        status.textContent = 'Recherche en cours…';
+        button.disabled = true;
+
+        try {
+          const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&q=' + encodeURIComponent(query);
+          const response = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+          if (!response.ok) throw new Error('Erreur réseau');
+          const results = await response.json();
+
+          if (!results.length) {
+            status.textContent = 'Aucun lieu trouvé. Essayez avec la ville et le code postal.';
+            return;
+          }
+
+          const place = results[0];
+          const lat = Number(place.lat);
+          const lon = Number(place.lon);
+
+          if (typeof map !== 'undefined' && map && typeof map.setView === 'function') {
+            map.setView([lat, lon], 14);
+            if (searchMarker && typeof map.removeLayer === 'function') map.removeLayer(searchMarker);
+            if (typeof L !== 'undefined') {
+              searchMarker = L.marker([lat, lon]).addTo(map).bindPopup(place.display_name).openPopup();
+            }
+          } else if (typeof L !== 'undefined') {
+            const mapElement = document.getElementById('map');
+            if (mapElement && !mapElement._leaflet_id) {
+              window.map = L.map('map').setView([lat, lon], 14);
+              L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+              }).addTo(window.map);
+              searchMarker = L.marker([lat, lon]).addTo(window.map).bindPopup(place.display_name).openPopup();
+            }
+          }
+
+          status.textContent = 'Zone affichée : ' + place.display_name;
+
+          // Signale le changement de zone au reste de l'application si app.js l'écoute.
+          window.dispatchEvent(new CustomEvent('locamap:locationchange', {
+            detail: { lat, lon, label: place.display_name, query }
+          }));
+        } catch (err) {
+          console.error(err);
+          status.textContent = 'Impossible de rechercher pour le moment. Vérifiez votre connexion.';
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      button.addEventListener('click', searchLocation);
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          searchLocation();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
