@@ -142,6 +142,43 @@
         }
       });
     })();
-  </script>
+<dialog id="publishDialog">
+  <form id="publishForm">
+    <h2>Publier un logement</h2>
+
+    <input id="pubTitle" type="text" placeholder="Titre du logement" required>
+    <input id="pubCity" type="text" placeholder="Ville" required>
+    <input id="pubPrice" type="number" placeholder="Prix (€)" required>
+
+    <select id="pubType">
+      <option value="Appartement">Appartement</option>
+      <option value="Maison">Maison</option>
+    </select>
+
+    <button type="submit">Publier l'annonce</button>
+    <button type="button" id="cancelPublish">Annuler</button>
+  </form>
+</dialog> 
+  <script>
+const publishBtn = document.getElementById("publishNav");
+const publishDialog = document.getElementById("publishDialog");
+const cancelPublish = document.getElementById("cancelPublish");
+const publishForm = document.getElementById("publishForm");
+
+publishBtn.addEventListener("click", () => {
+  publishDialog.showModal();
+});
+
+cancelPublish.addEventListener("click", () => {
+  publishDialog.close();
+});
+
+publishForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  alert("Annonce publiée !");
+  publishDialog.close();
+  publishForm.reset();
+});
+</script>
 </body>
 </html>
