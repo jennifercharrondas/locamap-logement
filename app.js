@@ -113,3 +113,16 @@ document.querySelectorAll(".chip").forEach(function (bouton) {
     bouton.classList.add("active");
   });
 });
+// Mise à jour automatique des logements selon la zone affichée
+map.on("moveend", function () {
+  const centre = map.getCenter();
+
+  window.dispatchEvent(
+    new CustomEvent("zonechange", {
+      detail: {
+        lat: centre.lat,
+        lon: centre.lng
+      }
+    })
+  );
+});
